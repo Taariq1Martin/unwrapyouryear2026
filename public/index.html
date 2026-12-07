@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Unwrapped 2026 | Your year, told back to you</title>
+  <meta name="description" content="Type a few notes about your year and get a swipeable, Wrapped-style story of 2026. Built for Netlify Unwrapped with Netlify AI Gateway.">
+  <meta name="theme-color" content="#0b1026">
+  <meta property="og:title" content="Unwrapped 2026">
+  <meta property="og:description" content="Your year in review, told back to you as a swipeable story.">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8E%81%3C/text%3E%3C/svg%3E">
+  <style>
+    :root {
+      --bg: #0b1026;
+      --ink: #f6f1e7;
+      --muted: #b9b4c9;
+      --gold: #ffd166;
+      --red: #ef476f;
+      --green: #06d6a0;
+      --blue: #4cc9f0;
+      --panel: rgba(255, 255, 255, 0.08);
+      --line: rgba(255, 255, 255, 0.18);
+      --pad: clamp(18px, 5vw, 40px);
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; }
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.45;
+      -webkit-text-size-adjust: 100%;
+    }
+    [hidden] { display: none !important; }
+    button, input, textarea, select { font: inherit; color: inherit; }
+    :focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+
+    /* ---------- intro / form ---------- */
+    .screen {
+      min-height: 100dvh;
+      padding: calc(var(--pad) + env(safe-area-inset-top, 0px)) var(--pad) calc(var(--pad) + env(safe-area-inset-bottom, 0px));
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background:
+        radial-gradient(60vmax 60vmax at 85% -10%, rgba(239, 71, 111, 0.30), transparent 60%),
+        radial-gradient(50vmax 50vmax at -10% 110%, rgba(6, 214, 160, 0.22), transparent 60%),
+        var(--bg);
+    }
+    .wrap { width: 100%; max-width: 560px; }
+    .gift { font-size: 2.6rem; line-height: 1; margin-bottom: 8px; }
+    h1 { font-size: clamp(2.1rem, 9vw, 3.2rem); line-height: 1.05; margin: 0 0 10px; letter-spacing: -0.02em; }
+    h1 span { color: var(--gold); }
+    .lede { color: var(--muted); margin: 0 0 22px; font-size: 1.05rem; }
+    label { display: block; font-weight: 650; margin: 16px 0 6px; }
+    .hint { font-weight: 400; color: var(--muted); font-size: 0.9rem; }
+    input, textarea, select {
+      width: 100%;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 13px 14px;
+      font-size: 1rem;
+    }
+    select option { color: #111; }
+    textarea { min-height: 190px; resize: vertical; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    @media (max-width: 420px) { .row { grid-template-columns: 1fr; } }
+    .meta { display: flex; justify-content: space-between; gap: 10px; align-items: center; margin-top: 6px; color: var(--muted); font-size: 0.88rem; }
+    .linkbtn { background: none; border: 0; color: var(--blue); text-decoration: underline; padding: 6px 0; cursor: pointer; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      border: 0; border-radius: 999px; cursor: pointer;
+      padding: 15px 26px; font-weight: 750; font-size: 1.05rem;
+      background: linear-gradient(135deg, var(--gold), #ff9f43);
+      color: #1b1330;
+      width: 100%; margin-top: 20px;
+      box-shadow: 0 10px 30px rgba(255, 159, 67, 0.28);
+    }
+    .btn:disabled { opacity: 0.6; cursor: wait; }
+    .btn.ghost { background: rgba(0, 0, 0, 0.28); color: var(--ink); border: 1px solid var(--line); box-shadow: none; width: auto; margin-top: 0; padding: 12px 20px; }
+    .error {
+      margin-top: 14px; padding: 12px 14px; border-radius: 12px;
+      background: rgba(239, 71, 111, 0.16); border: 1px solid rgba(239, 71, 111, 0.5);
+    }
+    .privacy { color: var(--muted); font-size: 0.85rem; margin-top: 18px; }
+    .powered { color: var(--muted); font-size: 0.8rem; margin-top: 22px; text-align: center; }
+
+    /* ---------- loading ---------- */
+    .spinner {
+      width: 64px; height: 64px; border-radius: 50%;
+      border: 6px solid var(--line); border-top-color: var(--gold);
+      animation: spin 0.9s linear infinite; margin-bottom: 18px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .loadtext { font-size: 1.15rem; text-align: center; min-height: 2.6em; }
+
+    /* ---------- story ---------- */
+    #story { position: fixed; inset: 0; background: var(--bg); }
+    .track {
+      display: flex;
+      height: 100%;
+      overflow-x: auto;              /* scrolls, never clips the cards */
+      scroll-snap-type: x mandatory;
+      scrollbar-width: none;
+      overscroll-behavior-x: contain;
+      -webkit-overflow-scrolling: touch;
+    }
+    .track::-webkit-scrollbar { display: none; }
+    .card {
+      flex: 0 0 100%;
+      width: 100%;
+      height: 100%;
+      scroll-snap-align: start;
+      scroll-snap-stop: always;
+      overflow-y: auto;              /* long text scrolls instead of being cut */
+      padding: calc(28px + env(safe-area-inset-top, 0px)) var(--pad) calc(190px + env(safe-area-inset-bottom, 0px));
+      display: flex; flex-direction: column; justify-content: center;
+    }
+    .card .inner { max-width: 560px; width: 100%; margin: 0 auto; }
+    .kicker { text-transform: uppercase; letter-spacing: 0.14em; font-weight: 750; font-size: 0.85rem; opacity: 0.85; margin-bottom: 14px; }
+    .headline { font-size: clamp(2rem, 8.5vw, 3.1rem); line-height: 1.05; font-weight: 850; letter-spacing: -0.02em; margin: 0 0 18px; overflow-wrap: anywhere; }
+    .body { font-size: clamp(1.1rem, 4.4vw, 1.35rem); line-height: 1.4; margin: 0 0 10px; opacity: 0.95; }
+    .stat {
+      display: inline-block; margin-top: 18px; padding: 10px 18px; border-radius: 999px;
+      background: rgba(255, 255, 255, 0.18); font-weight: 800; font-size: 1.15rem;
+    }
+    .words { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
+    .word { padding: 10px 18px; border-radius: 999px; background: rgba(255, 255, 255, 0.2); font-weight: 800; font-size: 1.3rem; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 26px; }
+
+    .hud {
+      position: fixed; left: 0; right: 0; bottom: 0;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 12px var(--pad) calc(78px + env(safe-area-inset-bottom, 0px)); /* leaves room for Netlify's corner badge */
+      background: linear-gradient(to top, rgba(11, 16, 38, 0.92), rgba(11, 16, 38, 0));
+      pointer-events: none;
+    }
+    .hud > * { pointer-events: auto; }
+    .nav {
+      width: 52px; height: 52px; border-radius: 50%; border: 1px solid var(--line);
+      background: rgba(0, 0, 0, 0.35); color: var(--ink); font-size: 1.4rem; cursor: pointer;
+    }
+    .nav:disabled { opacity: 0.3; cursor: default; }
+    .dots { display: flex; gap: 8px; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: rgba(255, 255, 255, 0.3); transition: transform 0.2s, background 0.2s; }
+    .dot.on { background: var(--gold); transform: scale(1.35); }
+
+    .toast {
+      position: fixed; left: 50%; bottom: calc(170px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
+      background: #111; color: #fff; padding: 10px 16px; border-radius: 999px; font-size: 0.95rem; z-index: 10;
+      border: 1px solid var(--line);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .spinner { animation-duration: 3s; }
+      .dot { transition: none; }
+    }
+  </style>
+</head>
+<body>
+
+<main>
+  <!-- 1. Intro + form -->
+  <section id="intro" class="screen">
+    <div class="wrap">
+      <div class="gift" aria-hidden="true">🎁</div>
+      <h1>Unwrapped <span>2026</span></h1>
+      <p class="lede">Write a few notes about your year. Get it back as a swipeable story, like a year-in-review made just for you.</p>
+
+      <form id="form" novalidate>
+        <div class="row">
+          <div>
+            <label for="name">Your name <span class="hint">(optional)</span></label>
+            <input id="name" name="name" maxlength="30" autocomplete="given-name" placeholder="e.g. Sam">
+          </div>
+          <div>
+            <label for="vibe">Vibe</label>
+            <select id="vibe" name="vibe">
+              <option value="warm">Warm &amp; sincere</option>
+              <option value="funny">Funny</option>
+              <option value="epic">Epic movie trailer</option>
+              <option value="calm">Calm &amp; reflective</option>
+            </select>
+          </div>
+        </div>
+
+        <label for="notes">Your year in a few lines <span class="hint">(wins, things you built, lessons, tough moments)</span></label>
+        <textarea id="notes" name="notes" maxlength="2500" placeholder="Launched my first website. Learned something new. Moved house. Finished a big project. Struggled in March but kept going..."></textarea>
+        <div class="meta">
+          <button type="button" id="example" class="linkbtn">Try an example</button>
+          <span id="count" aria-live="polite">0 / 2500</span>
+        </div>
+
+        <div id="error" class="error" role="alert" hidden></div>
+        <button class="btn" id="go" type="submit">Unwrap my year ✨</button>
+      </form>
+
+      <p class="privacy">Your notes are sent to an AI model only to make your story. Nothing is saved on this site.</p>
+      <p class="powered">Built for Netlify Unwrapped &middot; powered by Netlify AI Gateway</p>
+    </div>
+  </section>
+
+  <!-- 2. Loading -->
+  <section id="loading" class="screen" hidden>
+    <div class="spinner" role="status" aria-label="Loading"></div>
+    <p class="loadtext" id="loadtext" aria-live="polite">Wrapping your year...</p>
+  </section>
+
+  <!-- 3. Story -->
+  <section id="story" hidden aria-label="Your Unwrapped story">
+    <div id="track" class="track" tabindex="0"></div>
+    <div class="hud">
+      <button class="nav" id="prev" aria-label="Previous card">&#8592;</button>
+      <div class="dots" id="dots" aria-hidden="true"></div>
+      <button class="nav" id="next" aria-label="Next card">&#8594;</button>
+    </div>
+  </section>
+</main>
+
+<div id="toast" class="toast" role="status" hidden></div>
+
+<script>
+(function () {
+  "use strict";
+
+  var $ = function (s) { return document.querySelector(s); };
+  var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  var EXAMPLE = "Launched my first website after learning to code on my phone. Started learning a new skill and shipped a few small projects. Had a rough patch in the middle of the year where progress felt slow, but I kept going anyway. Helped a friend set up their small business page. Learned that small steps every day beat big plans. Want to find my first paying clients in 2027.";
+
+  // Shown only if the AI is unavailable, so the app never dead-ends.
+  var SAMPLE = {
+    title: "Your 2026, Unwrapped",
+    archetype: { name: "The Steady Builder", line: "You kept shipping when it was quiet, and that is the whole secret." },
+    cards: [
+      { kicker: "The big one", headline: "You launched something real", body: "A first website, built your own way, is live for anyone to see.", stat: "1 site shipped" },
+      { kicker: "The grind", headline: "Quiet months did not stop you", body: "When progress felt slow, you kept building. That is how skills compound.", stat: "" },
+      { kicker: "Giving back", headline: "You lifted a friend up", body: "Helping someone else get online says a lot about how you work.", stat: "" },
+      { kicker: "The lesson", headline: "Small steps beat big plans", body: "Daily progress did more than any grand plan could.", stat: "" }
+    ],
+    topWords: ["Shipped", "Persistent", "Curious"],
+    lookAhead: "2027: find those first clients and let your work do the talking."
+  };
+
+  var GRADIENTS = [
+    "linear-gradient(160deg,#7b2ff7,#f107a3)",
+    "linear-gradient(160deg,#0f9b8e,#06d6a0)",
+    "linear-gradient(160deg,#ef476f,#ff9f43)",
+    "linear-gradient(160deg,#2b59c3,#4cc9f0)",
+    "linear-gradient(160deg,#b5179e,#560bad)",
+    "linear-gradient(160deg,#f77f00,#d62828)",
+    "linear-gradient(160deg,#134e4a,#0b1026)"
+  ];
+
+  var notes = $("#notes"), count = $("#count"), errorBox = $("#error"), goBtn = $("#go");
+  var track = $("#track"), dotsBox = $("#dots"), prevBtn = $("#prev"), nextBtn = $("#next");
+  var currentResult = null, loadTimer = null, toastTimer = null;
+
+  function show(which) {
+    ["intro", "loading", "story"].forEach(function (id) { $("#" + id).hidden = id !== which; });
+    window.scrollTo(0, 0);
+  }
+  function toast(msg) {
+    var t = $("#toast");
+    t.textContent = msg; t.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.hidden = true; }, 2200);
+  }
+  function showError(msg) { errorBox.textContent = msg; errorBox.hidden = false; }
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text) e.textContent = text;   // textContent only: AI output is never parsed as HTML
+    return e;
+  }
+
+  notes.addEventListener("input", function () { count.textContent = notes.value.length + " / 2500"; });
+  $("#example").addEventListener("click", function () {
+    notes.value = EXAMPLE;
+    notes.dispatchEvent(new Event("input"));
+    notes.focus();
+  });
+
+  var LOAD_LINES = ["Wrapping your year...", "Finding your highlights...", "Picking your top words...", "Adding the bow..."];
+  function startLoading() {
+    var i = 0;
+    $("#loadtext").textContent = LOAD_LINES[0];
+    loadTimer = setInterval(function () { i = (i + 1) % LOAD_LINES.length; $("#loadtext").textContent = LOAD_LINES[i]; }, 2200);
+  }
+  function stopLoading() { clearInterval(loadTimer); }
+
+  $("#form").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    errorBox.hidden = true;
+    var text = notes.value.trim();
+    if (text.length < 40) { showError("Add a little more about your year (at least a couple of sentences)."); return; }
+
+    goBtn.disabled = true;
+    show("loading"); startLoading();
+
+    var ctrl = new AbortController();
+    var timeout = setTimeout(function () { ctrl.abort(); }, 55000);
+
+    fetch("/api/wrap", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: $("#name").value, vibe: $("#vibe").value, notes: text }),
+      signal: ctrl.signal
+    })
+      .then(function (res) { return res.json().catch(function () { return {}; }).then(function (data) { return { res: res, data: data }; }); })
+      .then(function (out) {
+        if (out.res.ok && out.data && out.data.result) {
+          render(out.data.result, false);
+        } else if (out.res.status === 400 || out.res.status === 429) {
+          throw { soft: true, message: (out.data && out.data.message) || "Please try again in a moment." };
+        } else {
+          throw new Error("ai");
+        }
+      })
+      .catch(function (err) {
+        if (err && err.soft) {
+          stopLoading(); show("intro"); showError(err.message);
+        } else {
+          // AI unavailable: show the sample so the format is still visible.
+          render(SAMPLE, true);
+        }
+      })
+      .then(function () { clearTimeout(timeout); goBtn.disabled = false; });
+  });
+
+  function render(r, isSample) {
+    stopLoading();
+    currentResult = r;
+    track.textContent = "";
+    var pages = [];
+
+    // title card
+    var t = el("div", "inner");
+    t.appendChild(el("div", "kicker", isSample ? "Sample (the AI was busy)" : "Your year"));
+    t.appendChild(el("h2", "headline", r.title));
+    t.appendChild(el("p", "body", "You are... " + r.archetype.name));
+    if (r.archetype.line) t.appendChild(el("p", "body", r.archetype.line));
+    t.appendChild(el("div", "stat", "Swipe or tap \u2192"));
+    pages.push(t);
+
+    // content cards
+    r.cards.forEach(function (c) {
+      var d = el("div", "inner");
+      if (c.kicker) d.appendChild(el("div", "kicker", c.kicker));
+      d.appendChild(el("h2", "headline", c.headline));
+      if (c.body) d.appendChild(el("p", "body", c.body));
+      if (c.stat) d.appendChild(el("div", "stat", c.stat));
+      pages.push(d);
+    });
+
+    // top words
+    if (r.topWords && r.topWords.length) {
+      var w = el("div", "inner");
+      w.appendChild(el("div", "kicker", "Your top words"));
+      w.appendChild(el("h2", "headline", "Your year in a few words"));
+      var list = el("div", "words");
+      r.topWords.forEach(function (x) { list.appendChild(el("span", "word", x)); });
+      w.appendChild(list);
+      pages.push(w);
+    }
+
+    // final card
+    var f = el("div", "inner");
+    f.appendChild(el("div", "kicker", "Looking ahead"));
+    f.appendChild(el("h2", "headline", "On to 2027"));
+    if (r.lookAhead) f.appendChild(el("p", "body", r.lookAhead));
+    var acts = el("div", "actions");
+    var copy = el("button", "btn ghost", "Copy my summary"); copy.type = "button"; copy.addEventListener("click", copySummary);
+    var again = el("button", "btn ghost", "Make another"); again.type = "button"; again.addEventListener("click", function () { show("intro"); });
+    acts.appendChild(copy); acts.appendChild(again);
+    f.appendChild(acts);
+    pages.push(f);
+
+    dotsBox.textContent = "";
+    pages.forEach(function (inner, i) {
+      var card = el("article", "card");
+      card.style.background = GRADIENTS[i % GRADIENTS.length];
+      card.setAttribute("aria-label", "Card " + (i + 1) + " of " + pages.length);
+      card.appendChild(inner);
+      track.appendChild(card);
+      dotsBox.appendChild(el("span", "dot" + (i === 0 ? " on" : "")));
+    });
+
+    show("story");
+    track.scrollLeft = 0;
+    updateNav();
+    track.focus({ preventScroll: true });
+  }
+
+  function pageCount() { return track.children.length; }
+  function pageIndex() { return Math.round(track.scrollLeft / Math.max(1, track.clientWidth)); }
+  function updateNav() {
+    var i = pageIndex(), n = pageCount();
+    prevBtn.disabled = i <= 0; nextBtn.disabled = i >= n - 1;
+    Array.prototype.forEach.call(dotsBox.children, function (d, k) { d.classList.toggle("on", k === i); });
+  }
+  function go(delta) {
+    track.scrollBy({ left: delta * track.clientWidth, behavior: reduceMotion ? "auto" : "smooth" });
+  }
+  track.addEventListener("scroll", function () { window.requestAnimationFrame(updateNav); });
+  prevBtn.addEventListener("click", function () { go(-1); });
+  nextBtn.addEventListener("click", function () { go(1); });
+  document.addEventListener("keydown", function (e) {
+    if ($("#story").hidden) return;
+    if (e.key === "ArrowRight") go(1);
+    if (e.key === "ArrowLeft") go(-1);
+  });
+  window.addEventListener("resize", function () { track.scrollLeft = pageIndex() * track.clientWidth; updateNav(); });
+
+  function copySummary() {
+    if (!currentResult) return;
+    var r = currentResult;
+    var lines = [r.title, "I am: " + r.archetype.name + (r.archetype.line ? " - " + r.archetype.line : ""), ""];
+    r.cards.forEach(function (c) { lines.push("* " + c.headline + (c.stat ? " (" + c.stat + ")" : "")); });
+    if (r.topWords && r.topWords.length) lines.push("", "Top words: " + r.topWords.join(", "));
+    if (r.lookAhead) lines.push("", r.lookAhead);
+    lines.push("", "Made with Unwrapped 2026 #NetlifyUnwrapped");
+    var text = lines.join("\n");
+
+    function fallback() {
+      var ta = document.createElement("textarea");
+      ta.value = text; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      var ok = false; try { ok = document.execCommand("copy"); } catch (e) {}
+      document.body.removeChild(ta);
+      toast(ok ? "Summary copied" : "Couldn't copy on this device");
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { toast("Summary copied"); }, fallback);
+    } else { fallback(); }
+  }
+})();
+</script>
+</body>
+</html>
